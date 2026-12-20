@@ -1,7 +1,7 @@
 import streamlit as st
 
 from learning_tool import store
-from ui.common import get_conn, video_picker
+from ui.common import get_conn, render_note, video_picker
 
 conn = get_conn()
 
@@ -17,4 +17,4 @@ if col_quiz.button("Take the quiz 📝", type="primary"):
     st.switch_page("ui/quiz.py")
 
 st.divider()
-st.markdown(store.read_note(video))
+render_note(store.read_note(video))

@@ -4,3 +4,5 @@ __pycache__/
 .venv/
 venv/
 data/learning.db
+data/notes/
+data/frames/
