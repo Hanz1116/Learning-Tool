@@ -24,7 +24,8 @@ quizzes so you can learn, test yourself, and review on a schedule.
 
 ## Setup
 
-Requires Python 3.10+ and an [Anthropic API key](https://platform.claude.com/).
+Requires Python 3.10+, an [Anthropic API key](https://platform.claude.com/), and, for
+screenshots, Deno or Node.js (see [Screenshots](#screenshots)).
 
 ```bash
 pip install -r requirements.txt
@@ -48,11 +49,24 @@ does read the video itself. Set `LEARNING_TOOL_FRAMES=0` in `.env` to turn the f
 off and keep the app caption-only. The ffmpeg binary arrives with the
 `imageio-ffmpeg` dependency; no system install is needed.
 
-Stills are captured at up to 960px wide, which is legible for slides and diagrams. The
-resolution ceiling is YouTube's, not ours: only some of its player clients hand out
-stream URLs that can be seeked past the opening megabytes, and those clients tend to
-offer 360p. `learning_tool/frames.py` probes the clients in turn and uses the first that
-allows a deep read.
+Stills keep the source resolution up to 1280px wide, so slide text and diagram labels
+stay legible. The resolution ceiling is YouTube's, not ours. `learning_tool/frames.py`
+tries two routes, in order:
+
+1. **720p HLS** from the `web_safari` player client. YouTube only serves these with a
+   GVS PO token, which needs the optional
+   [bgutil-ytdlp-pot-provider](https://github.com/Brainicism/bgutil-ytdlp-pot-provider)
+   plugin and its token server running. YouTube hands these out inconsistently, so two
+   attempts are made, 15 seconds apart.
+2. **Byte-range streams** from the `android_vr` and `android` clients (other clients are
+   fallbacks). Every format is probed from the highest resolution down, and the first one
+   that can be read past its opening megabytes wins. Without a PO token this is usually
+   360p. YouTube's servers refuse ffmpeg's open-ended range requests, so a small
+   localhost proxy rewrites them into bounded chunks.
+
+yt-dlp needs a JavaScript runtime ([Deno](https://deno.com/) or Node.js) on your `PATH`
+to solve YouTube's player challenge; without one, some clients return no usable formats
+and notes are saved without screenshots.
 
 ## Limitations
 

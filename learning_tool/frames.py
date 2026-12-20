@@ -33,7 +33,9 @@ from . import config
 # few seconds past the section heading is more likely to hold the visual.
 _HEADING_OFFSET = 6
 
-_HEADING_RE = re.compile(r"^###\s+\[[\d:]+\]\([^)]*[?&]t=(\d+)s?\)\s*(.*)$")
+# Matches `### [12:34](url&t=754s) Title`. The note prompt asks for a double-bracket
+# label (`[[12:34]]`), and the model writes either form, so both are accepted.
+_HEADING_RE = re.compile(r"^###\s+\[?\[[\d:]+\]\]?\([^)]*[?&]t=(\d+)s?\)\s*(.*)$")
 
 # Keep the source resolution up to 720p: legible on-screen text is the whole
 # point of the screenshot, and downscaling is what makes slide labels mushy.

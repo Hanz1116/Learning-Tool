@@ -69,7 +69,7 @@ def render_note(note_markdown: str) -> None:
         if not path.exists():
             continue
         flush()
-        st.image(str(path), caption=match.group("alt") or None, use_container_width=True)
+        st.image(str(path), caption=match.group("alt") or None, width="stretch")
     flush()
 
 
