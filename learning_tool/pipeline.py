@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from . import llm, store, youtube
+from . import config, frames, llm, store, youtube
 
 
 @dataclass
@@ -60,6 +60,10 @@ def ingest_video(conn, video_id: str, progress=lambda msg: None) -> IngestResult
         progress("Writing study note with Claude…")
         note = llm.generate_note(meta["title"], meta["channel"], url, transcript_text)
 
+        if config.CAPTURE_FRAMES:
+            progress("Capturing screenshots…")
+            note = illustrate_note(video_id, meta["title"], note, progress)
+
         progress("Generating quiz…")
         quiz = llm.generate_quiz(meta["title"], note)
 
@@ -70,6 +74,53 @@ def ingest_video(conn, video_id: str, progress=lambda msg: None) -> IngestResult
         return IngestResult(video_id, video_id, "error", str(exc))
     except Exception as exc:
         return IngestResult(video_id, video_id, "error", f"{type(exc).__name__}: {exc}")
+
+
+def illustrate_note(video_id: str, title: str, note: str, progress=lambda msg: None) -> str:
+    """Embed key screenshots into a note. Returns the note unchanged on any failure.
+
+    Screenshots are an enhancement, never a reason to lose a note that Claude has
+    already been paid to write, so every failure path here is swallowed.
+    """
+    try:
+        moments = frames.section_moments(note)
+        if not moments:
+            return note
+
+        candidates = frames.capture(video_id, moments)
+        if not candidates:
+            return note
+
+        progress(f"Choosing the best of {len(candidates)} screenshots…")
+        choices = llm.select_key_frames(
+            title,
+            [
+                {"label": f"[{_ts(c.seconds)}] {c.title}", "b64": frames.encode(c.path)}
+                for c in candidates
+            ],
+            config.MAX_KEPT_FRAMES,
+        )
+
+        kept = [
+            (candidates[c.index].seconds, c.caption.strip())
+            for c in choices
+            if c.keep and 0 <= c.index < len(candidates) and c.caption.strip()
+        ]
+        # The cap is enforced here rather than trusted to the prompt; keeping the
+        # earliest keeps the survivors in video order.
+        captions = dict(sorted(kept)[: config.MAX_KEPT_FRAMES])
+
+        frames.discard_unused(candidates, set(captions))
+        if not captions:
+            return note
+        return frames.insert_into_note(note, captions, candidates)
+    except Exception:
+        return note
+
+
+def _ts(seconds: int) -> str:
+    m, s = divmod(int(seconds), 60)
+    return f"{m}:{s:02d}"
 
 
 def regenerate_quiz(conn, video_id: str):

@@ -121,7 +121,10 @@ def delete_video(conn, video_id: str) -> None:
     if row:
         from pathlib import Path
 
+        from . import frames
+
         Path(row["note_path"]).unlink(missing_ok=True)
+        frames.delete_for_video(video_id)
     conn.execute("DELETE FROM videos WHERE id = ?", (video_id,))
     conn.commit()
 

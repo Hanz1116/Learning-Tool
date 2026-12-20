@@ -73,6 +73,62 @@ def generate_note(title: str, channel: str, url: str, transcript_text: str) -> s
     return "".join(b.text for b in resp.content if b.type == "text")
 
 
+# ---------------------------------------------------------------- frames
+
+class FrameChoice(BaseModel):
+    index: int = Field(description="0-based index of the candidate frame being judged")
+    keep: bool = Field(description="True only if the frame adds visual understanding")
+    caption: str = Field(description="One short sentence describing what the frame shows")
+
+
+class FrameSelection(BaseModel):
+    choices: List[FrameChoice]
+
+
+_FRAME_PROMPT = """You are choosing screenshots to illustrate a study note for the video "{title}".
+
+Below are {count} candidate frames, each captured from one section of the video and
+labelled with its timestamp and section title.
+
+Keep a frame only if it carries visual information the written note cannot: a diagram,
+a labelled part, a chart, on-screen text worth reading, or a demonstration mid-action.
+
+Discard a frame if it is:
+- a talking head, an empty workbench, a logo, an intro/outro card, or a transition
+- too blurry or dark to read
+- a near-duplicate of another candidate you are keeping (keep only the clearest one)
+
+Keep at most {max_keep}. Keeping fewer is better than keeping weak frames — a note with
+three sharp diagrams beats one with eight forgettable stills. If nothing qualifies, keep
+none.
+
+For every candidate return a choice with its index and `keep`. For kept frames write a
+caption naming what is shown, so it reads well under the image weeks later; use an empty
+caption for discarded ones."""
+
+
+def select_key_frames(title: str, candidates: list[dict], max_keep: int) -> list[FrameChoice]:
+    """Judge candidate frames with vision. Each candidate: {"label", "b64"}."""
+    content: list[dict] = [{
+        "type": "text",
+        "text": _FRAME_PROMPT.format(title=title, count=len(candidates), max_keep=max_keep),
+    }]
+    for i, cand in enumerate(candidates):
+        content.append({"type": "text", "text": f"Frame {i} — {cand['label']}"})
+        content.append({
+            "type": "image",
+            "source": {"type": "base64", "media_type": "image/jpeg", "data": cand["b64"]},
+        })
+
+    resp = client().messages.parse(
+        model=MODEL,
+        max_tokens=4000,
+        messages=[{"role": "user", "content": content}],
+        output_format=FrameSelection,
+    )
+    return resp.parsed_output.choices
+
+
 # ---------------------------------------------------------------- quiz
 
 class MCQuestion(BaseModel):

@@ -8,8 +8,8 @@ conn = get_conn()
 st.title("➕ Add videos")
 st.markdown(
     "Paste one or more YouTube links (one per line). Playlist links are expanded "
-    "into all their videos. Each video is turned into a study note and a quiz — "
-    "expect roughly a minute per video."
+    "into all their videos. Each video is turned into a study note with screenshots "
+    "and a quiz — expect roughly two minutes per video."
 )
 
 raw = st.text_area(
